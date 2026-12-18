@@ -1,0 +1,59 @@
+# vercel-tui 0.1.0
+
+A Vercel dashboard in the terminal, built with [vercel-labs/tui](https://github.com/vercel-labs/tui). Same screens and actions as the web dashboard for this cut: login, the project list, and a project's Overview. Not a pixel clone of vercel.com.
+
+One process talks HTTP with a token. It does not shell out to the Vercel CLI on refresh.
+
+## Open it
+
+Needs Node.js 24 or later.
+
+```console
+$ pnpm install
+$ node apps/vercel/src/main.ts
+```
+
+Or from this package:
+
+```console
+$ pnpm --filter vercel-tui start
+```
+
+A native binary:
+
+```console
+$ pnpm --filter vercel-tui build
+$ ./build/vercel-tui
+```
+
+## Token
+
+The TUI looks for a token in this order and skips login when it finds one:
+
+1. `VERCEL_TOKEN`
+2. `~/.config/vercel-tui/auth.json` (this app)
+3. The Vercel CLI's `auth.json` (`~/.local/share/com.vercel.cli` on Linux)
+
+If none of those exist, it asks for a token and stores it in `~/.config/vercel-tui/auth.json` (mode 0600). Create a token at [vercel.com/account/tokens](https://vercel.com/account/tokens). Team scope uses `VERCEL_ORG_ID` / `VERCEL_TEAM_ID`, then the CLI `currentTeam`.
+
+## What's in this cut
+
+- Login only when no token is on the machine
+- Project list: sidebar with Projects, search, each row's name and status checks
+- Overview: header, Production deployment, a ··· menu (Visit / Copy URL — no Open in v0, no Instant Rollback), Analytics, Observability, and Domains cards
+
+Out of this cut: the rest of the sidebar, Usage, Active Branches, Alerts, Recent Previews, Deployment Settings, and the "push to the main branch" banner.
+
+## Clocks
+
+Animation frames never touch the network. Production deployment status updates while Overview is open (event stream when the API offers one, otherwise a poll that honors `Retry-After`). Names, domains, and the Analytics / Observability / Domains cards refresh on a 60s clock.
+
+## Keys
+
+| Key    | Action                                            |
+| ------ | ------------------------------------------------- |
+| Type   | Filter the project list, or paste a token         |
+| Enter  | Open the highlighted project, or submit the token |
+| Esc    | Back from Overview, or close the ··· menu         |
+| Tab    | Move focus                                        |
+| Ctrl+C | Quit                                              |
