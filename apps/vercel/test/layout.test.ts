@@ -55,18 +55,22 @@ test("the project list paints the dashboard capture layout", async () => {
   const { dashboard, app } = mount()
   await dashboard.bootstrap()
   const screen = screenOf(app)
+  assert.match(screen, /▲/)
   assert.match(screen, /jseramntech/)
   assert.match(screen, /Hobby/)
   assert.match(screen, /Find/)
+  assert.match(screen, /neocomfe-8762/)
+  assert.doesNotMatch(screen, /█▀▄/)
   for (const item of TEAM_NAV) {
     assert.match(screen, new RegExp(item.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
   }
   assert.match(screen, /All Projects/)
   assert.match(screen, /Overview/)
-  assert.match(screen, /Search/)
+  assert.match(screen, /Search Projects/)
   assert.match(screen, /docs/)
+  assert.match(screen, /docs\.vercel\.app/)
   assert.match(screen, /api/)
-  assert.match(screen, /●/)
+  assert.match(screen, /✓/)
   for (const extra of OMIT_LIST) {
     assert.doesNotMatch(screen, new RegExp(extra.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
   }
@@ -78,11 +82,14 @@ test("the overview paints production, cards, and the project menu", async () => 
   await dashboard.bootstrap()
   await dashboard.session.openProject("prj_docs")
   let screen = screenOf(app)
-  assert.match(screen, /jseramntech \/ docs/)
   assert.match(screen, /Overview/)
-  assert.match(screen, /Production/)
+  assert.match(screen, /Production Deployment/)
+  assert.match(screen, /Deployment/)
+  assert.match(screen, /Status/)
+  assert.match(screen, /Source/)
   assert.match(screen, /Observability/)
   assert.match(screen, /Analytics/)
+  assert.match(screen, /Visitors/)
   assert.match(screen, /Domains/)
   assert.match(screen, /docs\.vercel\.app/)
   for (const extra of OMIT_OVERVIEW) {
@@ -95,6 +102,8 @@ test("the overview paints production, cards, and the project menu", async () => 
   for (const item of MENU_ITEMS) {
     assert.match(screen, new RegExp(item.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
   }
+  assert.match(screen, /Production Deployment/)
+  assert.match(screen, /Deployment/)
   assert.doesNotMatch(screen, /Open in v0/)
   dashboard.stop()
 })

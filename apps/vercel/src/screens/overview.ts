@@ -1,9 +1,9 @@
-import { Button, Dialog, drawBox, type Frame, Listbox, paint, split, text, truncate } from "tui"
-import { drawSidebar, drawSidebarEdge, SIDEBAR_COLUMNS, teamLabel } from "../chrome.ts"
-import { formatCount, isInFlight, shortSha, spinnerFrame, statusLabel, timeAgo } from "../format.ts"
+import { Button, drawBox, type Frame, Listbox, paint, split, text, truncate, widthOf } from "tui"
+import { drawSidebar, drawSidebarEdge, drawTopBar, SIDEBAR_COLUMNS } from "../chrome.ts"
+import { formatCount, hostOf, isInFlight, shortSha, spinnerFrame, statusLabel } from "../format.ts"
 import type { Session } from "../session.ts"
 import { checkColor, checkMark } from "./projects.ts"
-import { BORDER, MUTED, PAGE, SURFACE, TEXT } from "../theme.ts"
+import { BORDER, HAIRLINE, MUTED, PAGE, RAISED, SURFACE, TEXT } from "../theme.ts"
 
 const MENU_ITEMS = [
   { value: "favorite", label: "Add Favorite" },
@@ -23,7 +23,30 @@ function productionUrl(session: Session) {
   return url.startsWith("http") ? url : `https://${url}`
 }
 
-function drawCard(frame: Frame, rect: ReturnType<typeof split>[0], title: string, lines: string[]) {
+function labeled(
+  frame: Frame,
+  x: number,
+  y: number,
+  label: string,
+  value: string,
+  width: number,
+  fg: `#${string}` = TEXT,
+) {
+  const labelWidth = 12
+  text(frame, x, y, truncate(label, labelWidth), { fg: MUTED, bg: SURFACE })
+  text(frame, x + labelWidth, y, truncate(value, Math.max(0, width - labelWidth)), {
+    fg,
+    bg: SURFACE,
+  })
+}
+
+function drawMetricCard(
+  frame: Frame,
+  rect: ReturnType<typeof split>[0],
+  title: string,
+  range: string,
+  rows: { label: string; value: string }[],
+) {
   if (rect.columns < 8 || rect.rows < 3) {
     return
   }
@@ -33,20 +56,57 @@ function drawCard(frame: Frame, rect: ReturnType<typeof split>[0], title: string
   })
   const x = inner.x + 1
   const width = Math.max(0, inner.columns - 2)
-  text(frame, x, inner.y, truncate(title, width), { fg: MUTED, bg: SURFACE })
-  lines.forEach((line, index) => {
-    if (index + 1 < inner.rows) {
-      text(frame, x, inner.y + 1 + index, truncate(line, width), {
-        fg: TEXT,
-        bg: SURFACE,
-        bold: index === 0,
-      })
+  text(frame, x, inner.y, truncate(title, Math.max(0, width - range.length - 1)), {
+    fg: TEXT,
+    bg: SURFACE,
+    bold: true,
+  })
+  if (range) {
+    text(frame, x + Math.max(0, width - widthOf(range)), inner.y, range, {
+      fg: MUTED,
+      bg: SURFACE,
+    })
+  }
+  rows.forEach((row, index) => {
+    const y = inner.y + 2 + index * 2
+    if (y >= inner.y + inner.rows) {
+      return
+    }
+    text(frame, x, y, truncate(row.label, width), { fg: MUTED, bg: SURFACE })
+    if (y + 1 < inner.y + inner.rows) {
+      text(frame, x, y + 1, truncate(row.value, width), { fg: TEXT, bg: SURFACE, bold: true })
     }
   })
 }
 
+function drawDomainCard(
+  frame: Frame,
+  rect: ReturnType<typeof split>[0],
+  names: string[],
+  error: string,
+) {
+  if (rect.columns < 8 || rect.rows < 3) {
+    return
+  }
+  paint(frame, rect, { bg: SURFACE })
+  const inner = drawBox(frame.cells, rect, {
+    style: frame.styles.style({ fg: BORDER, bg: SURFACE }),
+  })
+  const x = inner.x + 1
+  const width = Math.max(0, inner.columns - 2)
+  text(frame, x, inner.y, truncate("Domains", width), { fg: TEXT, bg: SURFACE, bold: true })
+  if (error) {
+    text(frame, x, inner.y + 2, truncate(error, width), { ...frame.theme.destructive, bg: SURFACE })
+    return
+  }
+  const list = names.length ? names : ["No domains"]
+  list.slice(0, Math.max(1, inner.rows - 2)).forEach((name, index) => {
+    text(frame, x, inner.y + 2 + index, truncate(name, width), { fg: TEXT, bg: SURFACE })
+  })
+}
+
 /**
- * Project overview: sidebar with Overview selected, production, menu, lower cards.
+ * Project overview: labeled Production fields, capture-like cards, menu below the top bar.
  * @experimental
  */
 function drawOverview(frame: Frame, session: Session) {
@@ -55,7 +115,6 @@ function drawOverview(frame: Frame, session: Session) {
   if (!overview) {
     return
   }
-  const now = Date.now()
   const [side, edge, main] = split(frame.rect, "columns", [SIDEBAR_COLUMNS, 1, -1], 0)
   drawSidebar(frame, side, session, "overview")
   drawSidebarEdge(frame, edge)
@@ -66,14 +125,18 @@ function drawOverview(frame: Frame, session: Session) {
     columns: Math.max(0, main.columns - pad * 2),
     rows: main.rows,
   }
-  const [header, rest] = split(page, "rows", [2, -1])
-  const menuWidth = 3
-  const crumb = `${teamLabel(session)} / ${overview.project.name}`
-  text(frame, header.x, header.y, truncate(crumb, Math.max(0, header.columns - menuWidth - 1)), {
-    fg: TEXT,
-    bg: PAGE,
-    bold: true,
-  })
+  const menuRows = session.state.menuOpen ? MENU_ITEMS.length + 3 : 0
+  const parts = session.state.menuOpen
+    ? split(page, "rows", [2, menuRows, 9, { grow: 1, min: 5, max: 9 }])
+    : split(page, "rows", [2, 9, { grow: 1, min: 5, max: 9 }])
+  const top = parts[0]
+  const menuSlot = session.state.menuOpen ? parts[1] : null
+  const production = session.state.menuOpen ? parts[2] : parts[1]
+  const cards = session.state.menuOpen ? parts[3] : parts[2]
+  if (!top || !production || !cards) {
+    return
+  }
+  drawTopBar(frame, top, overview.project.name)
   Button.Root(
     frame,
     {
@@ -88,9 +151,9 @@ function drawOverview(frame: Frame, session: Session) {
       Button.Content(
         root,
         {
-          x: header.x + header.columns - menuWidth,
-          y: header.y,
-          columns: menuWidth,
+          x: top.x + top.columns - 3,
+          y: top.y,
+          columns: 3,
           rows: 1,
         },
         (btn) => {
@@ -103,14 +166,82 @@ function drawOverview(frame: Frame, session: Session) {
       ),
   )
 
-  const [production, cards] = split(rest, "rows", [8, { grow: 1, min: 5, max: 9 }], 1)
+  if (menuSlot) {
+    const box = {
+      x: menuSlot.x + Math.max(0, menuSlot.columns - 26),
+      y: menuSlot.y,
+      columns: Math.min(26, menuSlot.columns),
+      rows: menuSlot.rows,
+    }
+    paint(frame, box, { bg: RAISED })
+    const inner = drawBox(frame.cells, box, {
+      style: frame.styles.style({ fg: BORDER, bg: RAISED }),
+    })
+    Listbox.Root(
+      frame,
+      {
+        id: "project-menu-items",
+        label: "Project menu",
+        items: MENU_ITEMS,
+        onValueChange: (value) => {
+          session.runMenuAction(value, frame.copy)
+        },
+      },
+      (list) =>
+        Listbox.Content(list, inner, (content) => {
+          let y = inner.y
+          for (const item of MENU_ITEMS) {
+            if (item.value === "import" && y < inner.y + inner.rows) {
+              text(frame, inner.x + 1, y, "─".repeat(Math.max(0, inner.columns - 2)), {
+                fg: HAIRLINE,
+                bg: RAISED,
+              })
+              y += 1
+            }
+            if (y >= inner.y + inner.rows) {
+              break
+            }
+            const rect = { x: inner.x, y, columns: inner.columns, rows: 1 }
+            Listbox.Item(
+              content,
+              rect,
+              (row) => {
+                const on = item.value === content.api.current()
+                const bg = on ? SURFACE : RAISED
+                paint(row.frame, rect, { bg })
+                text(
+                  row.frame,
+                  rect.x + 1,
+                  rect.y,
+                  truncate(item.label, Math.max(0, rect.columns - 4)),
+                  {
+                    fg: TEXT,
+                    bg,
+                  },
+                )
+                if (item.value === "favorite" && rect.columns >= 3) {
+                  text(row.frame, rect.x + rect.columns - 2, rect.y, "★", { fg: MUTED, bg })
+                }
+              },
+              item,
+            )
+            y += 1
+          }
+        }),
+    )
+  }
+
   paint(frame, production, { bg: SURFACE })
   const inner = drawBox(frame.cells, production, {
     style: frame.styles.style({ fg: BORDER, bg: SURFACE }),
   })
   const px = inner.x + 1
   const pw = Math.max(0, inner.columns - 2)
-  text(frame, px, inner.y, truncate("Production", pw), { fg: MUTED, bg: SURFACE })
+  text(frame, px, inner.y, truncate("Production Deployment", pw), {
+    fg: TEXT,
+    bg: SURFACE,
+    bold: true,
+  })
   const deploy = overview.production
   if (overview.productionError && !deploy) {
     text(frame, px, inner.y + 2, truncate(overview.productionError, pw), {
@@ -118,40 +249,21 @@ function drawOverview(frame: Frame, session: Session) {
       bg: SURFACE,
     })
   } else if (!deploy) {
-    text(frame, px, inner.y + 2, truncate("No production deployment.", pw), {
-      fg: MUTED,
-      bg: SURFACE,
-    })
+    labeled(frame, px, inner.y + 2, "Deployment", "No production deployment.", pw)
   } else {
     const url = productionUrl(session)
-    text(frame, px, inner.y + 2, truncate(url || deploy.url, pw), {
-      fg: TEXT,
-      bg: SURFACE,
-      underline: Boolean(url),
-      link: url || undefined,
-      bold: true,
-    })
+    labeled(frame, px, inner.y + 2, "Deployment", url ? hostOf(url) : deploy.url, pw)
+    const domainNames = overview.domains.names.length
+      ? overview.domains.names.join("  ")
+      : hostOf(url || deploy.url)
+    labeled(frame, px, inner.y + 3, "Domains", domainNames || "—", pw)
     const stateText = isInFlight(deploy.readyState)
       ? `${spinnerFrame(frame.time)} ${statusLabel(deploy.readyState)}`
       : `${checkMark({ id: deploy.id, readyState: deploy.readyState }, frame.time)} ${statusLabel(deploy.readyState)}`
-    text(frame, px, inner.y + 3, truncate(stateText, pw), {
-      fg: checkColor(deploy.readyState),
-      bg: SURFACE,
-      bold: true,
-    })
-    const meta = [shortSha(deploy.commitSha), deploy.commitMessage, deploy.creator]
-      .filter(Boolean)
-      .join("  ·  ")
-    if (meta) {
-      text(frame, px, inner.y + 4, truncate(meta, pw), { fg: MUTED, bg: SURFACE })
-    }
-    if (deploy.createdAt) {
-      text(frame, px, inner.y + 5, truncate(timeAgo(deploy.createdAt, now), pw), {
-        fg: MUTED,
-        bg: SURFACE,
-      })
-    }
-    if (overview.productionError) {
+    labeled(frame, px, inner.y + 4, "Status", stateText, pw, checkColor(deploy.readyState))
+    const source = [shortSha(deploy.commitSha), deploy.commitMessage].filter(Boolean).join("  ")
+    labeled(frame, px, inner.y + 5, "Source", source || "—", pw)
+    if (overview.productionError && inner.y + 6 < inner.y + inner.rows) {
       text(frame, px, inner.y + 6, truncate(overview.productionError, pw), {
         ...frame.theme.destructive,
         bg: SURFACE,
@@ -163,23 +275,28 @@ function drawOverview(frame: Frame, session: Session) {
   }
 
   const [observability, analytics, domains] = split(cards, "columns", [-1, -1, -1], 1)
-  const observabilityLines = overview.observability.error
-    ? [overview.observability.error]
-    : [`${formatCount(overview.observability.errors)} errors (24h)`]
-  const analyticsLines = overview.analytics.error
-    ? [overview.analytics.error]
-    : [
-        `${formatCount(overview.analytics.visitors)} visitors`,
-        `${formatCount(overview.analytics.pageviews)} page views`,
-      ]
-  const domainLines = overview.domains.error
-    ? [overview.domains.error]
-    : overview.domains.names.length
-      ? overview.domains.names.slice(0, Math.max(1, domains.rows - 3))
-      : ["No domains"]
-  drawCard(frame, observability, "Observability", observabilityLines)
-  drawCard(frame, analytics, "Analytics", analyticsLines)
-  drawCard(frame, domains, "Domains", domainLines)
+  drawMetricCard(
+    frame,
+    observability,
+    "Observability",
+    "24h",
+    overview.observability.error
+      ? [{ label: "Error", value: overview.observability.error }]
+      : [{ label: "Errors", value: formatCount(overview.observability.errors) }],
+  )
+  drawMetricCard(
+    frame,
+    analytics,
+    "Analytics",
+    "1w",
+    overview.analytics.error
+      ? [{ label: "Error", value: overview.analytics.error }]
+      : [
+          { label: "Visitors", value: formatCount(overview.analytics.visitors) },
+          { label: "Page views", value: formatCount(overview.analytics.pageviews) },
+        ],
+  )
+  drawDomainCard(frame, domains, overview.domains.names, overview.domains.error)
 
   if (session.state.notice) {
     text(frame, page.x, page.y + page.rows - 1, truncate(session.state.notice, page.columns), {
@@ -192,48 +309,6 @@ function drawOverview(frame: Frame, session: Session) {
       bg: PAGE,
     })
   }
-
-  Dialog.Root(
-    frame,
-    {
-      id: "project-menu",
-      title: "",
-      open: session.state.menuOpen,
-      onOpenChange: (open) => {
-        session.state.menuOpen = open
-      },
-    },
-    (root) =>
-      Dialog.Content(
-        root,
-        {
-          x: header.x + Math.max(0, header.columns - 28),
-          y: header.y + 1,
-          columns: 26,
-          rows: MENU_ITEMS.length + 2,
-        },
-        () => {
-          Listbox.Root(
-            frame,
-            {
-              id: "project-menu-items",
-              label: "Project menu",
-              items: MENU_ITEMS,
-              onValueChange: (value) => {
-                session.runMenuAction(value, frame.copy)
-              },
-            },
-            (list) =>
-              Listbox.Content(list, {
-                x: header.x + Math.max(0, header.columns - 26),
-                y: header.y + 2,
-                columns: 22,
-                rows: MENU_ITEMS.length,
-              }),
-          )
-        },
-      ),
-  )
 }
 
 export { drawOverview, MENU_ITEMS, productionUrl }

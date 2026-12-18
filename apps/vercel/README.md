@@ -40,15 +40,15 @@ If none of those exist, it asks for a token and stores it in `~/.config/vercel-t
 
 - Login only when no token is on the machine, with the animated Vercel triangle
 - Team sidebar from the dashboard capture: team name, Hobby, Find, Projects (selected) plus the rest of the nav as inert chrome, footer identity
-- Main: All Projects, Overview, search. List rows are project logo, name, and circular status checks
-- Project Overview: the same sidebar shape with Overview selected, team / project header, Production, Observability / Analytics / Domains
+- Main: All Projects, a centered Overview tab, Search Projects. List rows are two lines: logo, name, domain, and a status check
+- Project Overview: the same sidebar with Overview selected, Production Deployment with Deployment / Domains / Status / Source, then Observability / Analytics / Domains cards
 - ··· menu: Add Favorite, View Logs, Manage Domains, Transfer Project, Settings, Import Directory, View Git Repository
 
 Out of this cut: Filter, Create New, Agent, Onboard Your Agent, Usage, Open in v0, Instant Rollback, Deployment Settings, the push-to-main banner, Active Branches, and opening any sidebar item except Projects.
 
 ## Triangle
 
-The mark is a filled triangle projected in 3D on a `createCanvas`, scaled in with `createSpring`, and turned every animation frame. A true 3D GIF, sixel image, or kitty-graphics clip is not something tui can play in cells.
+The dashboard team mark is one green `▲` on the same row as the team name. Login still uses a filled triangle on a `createCanvas`, scaled in with `createSpring`. A true 3D GIF, sixel image, or kitty-graphics clip is not something tui can play in cells.
 
 ## Clocks
 

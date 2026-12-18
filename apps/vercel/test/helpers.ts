@@ -61,7 +61,7 @@ function mockApi(projects: ProjectRow[] = [sampleProject("docs"), sampleProject(
   const api: VercelApi = {
     async user() {
       calls.user++
-      return { id: "u1", username: "jseramntech", name: "Jose", defaultTeamId: "team_1" }
+      return { id: "u1", username: "neocomfe-8762", name: "Jose", defaultTeamId: "team_1" }
     },
     async teamName() {
       return "jseramntech"

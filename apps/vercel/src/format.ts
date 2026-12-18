@@ -92,6 +92,11 @@ function matchesQuery(name: string, query: string) {
 }
 
 /** @experimental */
+function hostOf(url: string) {
+  return url.replace(/^https?:\/\//, "").replace(/\/.*$/, "")
+}
+
+/** @experimental */
 function projectLetter(name: string) {
   const ch = name.trim().charAt(0)
   return ch ? ch.toUpperCase() : "?"
@@ -119,6 +124,7 @@ function logoColor(name: string) {
 
 export {
   formatCount,
+  hostOf,
   isInFlight,
   logoColor,
   matchesQuery,

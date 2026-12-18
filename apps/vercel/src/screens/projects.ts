@@ -9,11 +9,22 @@ import {
   truncate,
   widthOf,
 } from "tui"
-import { drawSidebar, drawSidebarEdge, SIDEBAR_COLUMNS } from "../chrome.ts"
-import { isInFlight, logoColor, matchesQuery, projectLetter, spinnerFrame } from "../format.ts"
+import { drawSidebar, drawSidebarEdge, drawTopBar, SIDEBAR_COLUMNS } from "../chrome.ts"
+import {
+  hostOf,
+  isInFlight,
+  logoColor,
+  matchesQuery,
+  projectLetter,
+  spinnerFrame,
+} from "../format.ts"
 import type { Session } from "../session.ts"
-import { AMBER, GREEN, MUTED, PAGE, RAISED, RED, TEXT } from "../theme.ts"
-import type { StatusCheck } from "../types.ts"
+import { AMBER, BLUE, GREEN, MUTED, PAGE, RAISED, RED, TEXT } from "../theme.ts"
+import type { ProjectRow, StatusCheck } from "../types.ts"
+
+const ROW_H = 2
+const LOGO_W = 3
+const RING_W = 3
 
 function checkColor(readyState: string) {
   if (readyState === "READY") {
@@ -38,12 +49,45 @@ function checkMark(check: StatusCheck, time: number) {
   return "○"
 }
 
-function drawLogo(frame: Frame, x: number, y: number, name: string) {
-  text(frame, x, y, ` ${projectLetter(name)} `, { fg: TEXT, bg: logoColor(name), bold: true })
+function projectDomain(project: ProjectRow) {
+  const url = project.production?.url
+  if (!url) {
+    return "No Production Deployment"
+  }
+  return hostOf(url)
+}
+
+function drawLogo(frame: Frame, x: number, y: number, name: string, rows: number) {
+  const bg = logoColor(name)
+  paint(frame, { x, y, columns: LOGO_W, rows }, { bg })
+  text(frame, x + 1, y, projectLetter(name), { fg: TEXT, bg, bold: true })
+}
+
+function drawStatusRing(frame: Frame, x: number, y: number, project: ProjectRow, bg: `#${string}`) {
+  const check = project.checks[0]
+  if (!check) {
+    text(frame, x + 1, y, "○", { fg: MUTED, bg })
+    return false
+  }
+  if (isInFlight(check.readyState)) {
+    text(frame, x + 1, y, spinnerFrame(frame.time), { fg: AMBER, bg })
+    return true
+  }
+  if (check.readyState === "ERROR") {
+    text(frame, x + 1, y, "✕", { fg: RED, bg })
+    return false
+  }
+  if (check.readyState === "READY") {
+    text(frame, x, y, "✓", { fg: BLUE, bg, bold: true })
+    text(frame, x + 2, y, "›", { fg: MUTED, bg })
+    return false
+  }
+  text(frame, x + 1, y, "○", { fg: MUTED, bg })
+  return false
 }
 
 /**
- * Project list: capture layout — sidebar, All Projects, Overview, search, name + logo + checks.
+ * Project list: capture layout — one-row sidebar header, centered Overview, two-line rows.
  * @experimental
  */
 function drawProjects(frame: Frame, session: Session) {
@@ -58,24 +102,15 @@ function drawProjects(frame: Frame, session: Session) {
     columns: Math.max(0, main.columns - pad * 2),
     rows: main.rows,
   }
-  const [title, tab, search, body, status] = split(page, "rows", [2, 2, 2, -1, 1])
-  text(frame, title.x, title.y, truncate("All Projects", title.columns), {
-    fg: TEXT,
-    bg: PAGE,
-    bold: true,
-  })
-  text(frame, tab.x, tab.y, truncate("Overview", tab.columns), { fg: TEXT, bg: PAGE, bold: true })
-  if (tab.rows > 1) {
-    const under = Math.min(8, tab.columns)
-    text(frame, tab.x, tab.y + 1, "─".repeat(under), { fg: TEXT, bg: PAGE })
-  }
+  const [top, search, body, status] = split(page, "rows", [2, 1, -1, 1])
+  drawTopBar(frame, top, "All Projects")
   Input.Root(
     frame,
     {
       id: "search",
-      label: "Search",
+      label: "Search Projects",
       value: session.state.query,
-      placeholder: "Search",
+      placeholder: "Search Projects",
       onValueChange: (value) => {
         session.state.query = value
       },
@@ -84,17 +119,23 @@ function drawProjects(frame: Frame, session: Session) {
       Input.Field(root, search, (field) => {
         paint(field.frame, field.rect, { bg: RAISED })
         const shown = session.state.query
-        const label = shown || "Search"
+        const label = shown ? shown : "⌕ Search Projects"
         text(
           field.frame,
           field.rect.x + 1,
           field.rect.y,
-          truncate(label, Math.max(0, field.rect.columns - 2)),
+          truncate(label, Math.max(0, field.rect.columns - 4)),
           shown ? { fg: TEXT, bg: RAISED } : { fg: MUTED, bg: RAISED },
           field.rect,
         )
+        if (field.rect.columns >= 3) {
+          text(field.frame, field.rect.x + field.rect.columns - 2, field.rect.y, "/", {
+            fg: MUTED,
+            bg: RAISED,
+          })
+        }
         if (field.focused) {
-          const cursor = Math.min(Math.max(0, field.rect.columns - 2), widthOf(shown) + 1)
+          const cursor = Math.min(Math.max(0, field.rect.columns - 3), widthOf(shown) + 1)
           field.frame.cursor = { x: field.rect.x + cursor, y: field.rect.y }
         }
       }),
@@ -124,60 +165,48 @@ function drawProjects(frame: Frame, session: Session) {
     (root) =>
       Listbox.Content(root, body, (content) => {
         const { x, y, columns, rows } = content.rect
+        const pageSize = Math.max(1, Math.floor(rows / ROW_H))
         const at = visible.findIndex((project) => project.id === content.api.current())
         let offset = content.state.offset
         if (at >= 0) {
           if (at < offset) {
             offset = at
           }
-          if (at >= offset + rows) {
-            offset = at - rows + 1
+          if (at >= offset + pageSize) {
+            offset = at - pageSize + 1
           }
         }
-        offset = Math.max(0, Math.min(offset, Math.max(0, visible.length - rows)))
+        offset = Math.max(0, Math.min(offset, Math.max(0, visible.length - pageSize)))
         content.state.offset = offset
-        for (let row = 0; row < rows && offset + row < visible.length; row++) {
+        for (let row = 0; row < pageSize && offset + row < visible.length; row++) {
           const project = visible[offset + row]
           if (!project) {
             continue
           }
-          const rect = { x, y: y + row, columns, rows: 1 }
+          const rect = { x, y: y + row * ROW_H, columns, rows: ROW_H }
           Listbox.Item(
             content,
             rect,
             (item) => {
-              const marks = project.checks
-              const markText = marks.map((check) => checkMark(check, frame.time)).join(" ")
-              const markWidth = widthOf(markText)
               const on = project.id === content.api.current()
               const bg = on ? RAISED : PAGE
               paint(item.frame, rect, { bg })
-              drawLogo(item.frame, x, rect.y, project.name)
-              const nameX = x + 4
-              const nameWidth = Math.max(0, columns - markWidth - 6)
-              text(
-                item.frame,
-                nameX,
-                rect.y,
-                truncate(project.name, nameWidth),
-                { fg: TEXT, bg, bold: on },
-                rect,
-              )
-              let cursor = x + columns - markWidth
-              for (const check of marks) {
-                if (isInFlight(check.readyState)) {
-                  inFlight = true
-                }
-                const mark = checkMark(check, frame.time)
-                text(
-                  item.frame,
-                  cursor,
-                  rect.y,
-                  mark,
-                  { fg: checkColor(check.readyState), bg },
-                  rect,
-                )
-                cursor += widthOf(mark) + 1
+              drawLogo(item.frame, x, rect.y, project.name, Math.min(2, rect.rows))
+              const nameX = x + LOGO_W + 1
+              const nameWidth = Math.max(0, columns - LOGO_W - RING_W - 3)
+              text(item.frame, nameX, rect.y, truncate(project.name, nameWidth), {
+                fg: TEXT,
+                bg,
+                bold: true,
+              })
+              if (rect.rows > 1) {
+                text(item.frame, nameX, rect.y + 1, truncate(projectDomain(project), nameWidth), {
+                  fg: MUTED,
+                  bg,
+                })
+              }
+              if (drawStatusRing(item.frame, x + columns - RING_W, rect.y, project, bg)) {
+                inFlight = true
               }
             },
             { value: project.id, label: project.name },
@@ -212,4 +241,4 @@ function drawProjects(frame: Frame, session: Session) {
   }
 }
 
-export { checkColor, checkMark, drawProjects }
+export { checkColor, checkMark, drawProjects, projectDomain }

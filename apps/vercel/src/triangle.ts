@@ -1,4 +1,5 @@
-import { createCanvas, createSpring, drawCanvas, type Frame, type Rect } from "tui"
+import { createCanvas, createSpring, drawCanvas, type Frame, type Rect, text } from "tui"
+import { MARK, SIDEBAR } from "./theme.ts"
 
 const WHITE = 0xffffff
 const EDGE = 0xc4c4c4
@@ -130,4 +131,12 @@ function drawTriangle(frame: Frame, rect: Rect) {
   frame.animate()
 }
 
-export { drawTriangle }
+/**
+ * The dashboard team mark: one cell, the Vercel triangle, on the same row as the name.
+ * @experimental
+ */
+function drawMark(frame: Frame, x: number, y: number, bg: `#${string}` = SIDEBAR) {
+  text(frame, x, y, "▲", { fg: MARK, bg, bold: true })
+}
+
+export { drawMark, drawTriangle }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   formatCount,
+  hostOf,
   isInFlight,
   logoColor,
   matchesQuery,
@@ -37,4 +38,5 @@ test("project letter and logo color", () => {
   assert.equal(projectLetter("docs"), "D")
   assert.equal(projectLetter(""), "?")
   assert.match(logoColor("docs"), /^#[0-9a-f]{6}$/)
+  assert.equal(hostOf("https://docs.vercel.app"), "docs.vercel.app")
 })

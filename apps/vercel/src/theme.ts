@@ -9,6 +9,7 @@ const MUTED = "#a1a1a1"
 const HAIRLINE = "#262626"
 const BORDER = "#333333"
 const ACCENT = "#52a8ff"
+const MARK = "#00d26a"
 const GREEN = "#62c073"
 const AMBER = "#ffb224"
 const RED = "#ff6166"
@@ -37,6 +38,7 @@ export {
   BORDER,
   GREEN,
   HAIRLINE,
+  MARK,
   MUTED,
   PAGE,
   RAISED,
