@@ -82,6 +82,7 @@ interface Session {
   backToProjects: () => void
   refreshCards: () => Promise<void>
   copyProductionUrl: (copy: (value: string) => void) => void
+  runMenuAction: (action: string, copy: (value: string) => void) => void
   attach: (redraw: () => void) => void
   stop: () => void
 }
@@ -418,6 +419,31 @@ function createSession(options: SessionOptions = {}) {
       copy(url.startsWith("http") ? url : `https://${url}`)
       session.state.menuOpen = false
       noticeTimer(session, "Copied production URL")
+    },
+    runMenuAction(action, copy) {
+      session.state.menuOpen = false
+      if (action === "git") {
+        const url = session.state.overview?.project.gitUrl
+        if (!url) {
+          noticeTimer(session, "No git repository linked")
+          return
+        }
+        copy(url)
+        noticeTimer(session, "Copied git repository URL")
+        return
+      }
+      const notices: Record<string, string> = {
+        favorite: "Favorites are not in this cut",
+        logs: "Logs are not in this cut",
+        domains: "Domain management is not in this cut",
+        transfer: "Transfer is not in this cut",
+        settings: "Settings are not in this cut",
+        import: "Import Directory is not in this cut",
+      }
+      const message = notices[action]
+      if (message) {
+        noticeTimer(session, message)
+      }
     },
     attach(redraw) {
       session.redraw = redraw

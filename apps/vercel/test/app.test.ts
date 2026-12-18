@@ -8,11 +8,11 @@ function screenOf(app: ReturnType<typeof createTestApp>) {
   return app.screen().join("\n")
 }
 
-function mount(options: Parameters<typeof createDashboard>[0]) {
+function mount(options: Parameters<typeof createDashboard>[0], size = { columns: 110, rows: 32 }) {
   const dashboard = createDashboard(options)
   const app = createTestApp({
-    columns: 90,
-    rows: 24,
+    columns: size.columns,
+    rows: size.rows,
     ...dashboard.appOptions,
   })
   dashboard.attach(() => {

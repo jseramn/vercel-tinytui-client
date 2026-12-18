@@ -41,6 +41,7 @@ function sampleProject(name = "docs", readyState = "READY"): ProjectRow {
     name,
     accountId: "team_1",
     framework: "nextjs",
+    gitUrl: `https://github.com/jseramntech/${name}`,
     checks: [{ id: `dpl_${name}`, readyState }],
     production: {
       id: `dpl_${name}`,
@@ -60,10 +61,10 @@ function mockApi(projects: ProjectRow[] = [sampleProject("docs"), sampleProject(
   const api: VercelApi = {
     async user() {
       calls.user++
-      return { id: "u1", username: "ada", name: "Ada", defaultTeamId: null }
+      return { id: "u1", username: "neocomfe-8762", name: "Jose", defaultTeamId: "team_1" }
     },
     async teamName() {
-      return "hobby"
+      return "jseramntech"
     },
     async projects() {
       calls.projects++

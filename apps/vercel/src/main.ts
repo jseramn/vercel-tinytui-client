@@ -4,7 +4,7 @@ import { createDashboard } from "./app.ts"
 
 const help = process.argv.includes("--help") || process.argv.includes("-h")
 if (help) {
-  process.stdout.write(`vercel-tui 0.1.0
+  process.stdout.write(`vercel-tui 0.1.1
 
 A Vercel dashboard in the terminal.
 

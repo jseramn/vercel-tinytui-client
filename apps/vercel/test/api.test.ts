@@ -18,6 +18,7 @@ test("parseProject reads name, production, and status checks", () => {
         creator: { username: "ada" },
       },
     },
+    link: { type: "github", org: "jseramntech", repo: "docs" },
     latestDeployments: [
       { uid: "dpl_1", readyState: "READY" },
       { uid: "dpl_2", readyState: "ERROR" },
@@ -27,6 +28,7 @@ test("parseProject reads name, production, and status checks", () => {
   assert.equal(row?.production?.id, "dpl_prod")
   assert.equal(row?.checks.length, 2)
   assert.equal(row?.checks[1]?.readyState, "ERROR")
+  assert.equal(row?.gitUrl, "https://github.com/jseramntech/docs")
 })
 
 test("parseDeployment reads git meta", () => {

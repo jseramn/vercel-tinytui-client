@@ -148,6 +148,7 @@ function parseProject(raw: unknown) {
     name,
     accountId: asString(record.accountId),
     framework: asString(record.framework) || null,
+    gitUrl: gitUrlFrom(asRecord(record.link)),
     checks: latest.length
       ? latest
       : production
@@ -156,6 +157,25 @@ function parseProject(raw: unknown) {
     production,
   }
   return row
+}
+
+function gitUrlFrom(link: Record<string, unknown> | null) {
+  if (!link) {
+    return null
+  }
+  const org = asString(link.org) || asString(link.owner)
+  const repo = asString(link.repo)
+  if (!org || !repo) {
+    return null
+  }
+  const type = asString(link.type)
+  if (type === "gitlab") {
+    return `https://gitlab.com/${org}/${repo}`
+  }
+  if (type === "bitbucket") {
+    return `https://bitbucket.org/${org}/${repo}`
+  }
+  return `https://github.com/${org}/${repo}`
 }
 
 function pickCount(record: Record<string, unknown> | null, keys: string[]) {

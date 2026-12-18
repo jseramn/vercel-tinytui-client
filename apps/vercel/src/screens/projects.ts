@@ -9,10 +9,22 @@ import {
   truncate,
   widthOf,
 } from "tui"
-import { isInFlight, matchesQuery, spinnerFrame } from "../format.ts"
+import { drawSidebar, drawSidebarEdge, drawTopBar, SIDEBAR_COLUMNS } from "../chrome.ts"
+import {
+  hostOf,
+  isInFlight,
+  logoColor,
+  matchesQuery,
+  projectLetter,
+  spinnerFrame,
+} from "../format.ts"
 import type { Session } from "../session.ts"
-import { AMBER, GREEN, MUTED, PAGE, RED, SURFACE, TEXT } from "../theme.ts"
-import type { StatusCheck } from "../types.ts"
+import { AMBER, BLUE, GREEN, MUTED, PAGE, RAISED, RED, TEXT } from "../theme.ts"
+import type { ProjectRow, StatusCheck } from "../types.ts"
+
+const ROW_H = 2
+const LOGO_W = 3
+const RING_W = 3
 
 function checkColor(readyState: string) {
   if (readyState === "READY") {
@@ -31,46 +43,102 @@ function checkMark(check: StatusCheck, time: number) {
   if (isInFlight(check.readyState)) {
     return spinnerFrame(time)
   }
-  if (check.readyState === "READY") {
-    return "●"
-  }
-  if (check.readyState === "ERROR") {
+  if (check.readyState === "READY" || check.readyState === "ERROR") {
     return "●"
   }
   return "○"
 }
 
+function projectDomain(project: ProjectRow) {
+  const url = project.production?.url
+  if (!url) {
+    return "No Production Deployment"
+  }
+  return hostOf(url)
+}
+
+function drawLogo(frame: Frame, x: number, y: number, name: string, rows: number) {
+  const bg = logoColor(name)
+  paint(frame, { x, y, columns: LOGO_W, rows }, { bg })
+  text(frame, x + 1, y, projectLetter(name), { fg: TEXT, bg, bold: true })
+}
+
+function drawStatusRing(frame: Frame, x: number, y: number, project: ProjectRow, bg: `#${string}`) {
+  const check = project.checks[0]
+  if (!check) {
+    text(frame, x + 1, y, "○", { fg: MUTED, bg })
+    return false
+  }
+  if (isInFlight(check.readyState)) {
+    text(frame, x + 1, y, spinnerFrame(frame.time), { fg: AMBER, bg })
+    return true
+  }
+  if (check.readyState === "ERROR") {
+    text(frame, x + 1, y, "✕", { fg: RED, bg })
+    return false
+  }
+  if (check.readyState === "READY") {
+    text(frame, x, y, "✓", { fg: BLUE, bg, bold: true })
+    text(frame, x + 2, y, "›", { fg: MUTED, bg })
+    return false
+  }
+  text(frame, x + 1, y, "○", { fg: MUTED, bg })
+  return false
+}
+
 /**
- * Project list: sidebar with Projects, search, name and status checks.
+ * Project list: capture layout — one-row sidebar header, centered Overview, two-line rows.
  * @experimental
  */
 function drawProjects(frame: Frame, session: Session) {
   paint(frame, frame.rect, { bg: PAGE })
-  const [side, main] = split(frame.rect, "columns", [16, -1], 0)
-  paint(frame, side, { bg: SURFACE })
-  text(frame, side.x + 1, side.y, truncate("Vercel", side.columns - 2), {
-    fg: TEXT,
-    bg: SURFACE,
-    bold: true,
-  })
-  text(frame, side.x + 1, side.y + 2, truncate("Projects", side.columns - 2), {
-    fg: TEXT,
-    bg: SURFACE,
-    bold: true,
-  })
-  const [search, body, status] = split(main, "rows", [1, -1, 1])
+  const [side, edge, main] = split(frame.rect, "columns", [SIDEBAR_COLUMNS, 1, -1], 0)
+  drawSidebar(frame, side, session, "projects")
+  drawSidebarEdge(frame, edge)
+  const pad = main.columns > 40 ? 2 : 1
+  const page = {
+    x: main.x + pad,
+    y: main.y,
+    columns: Math.max(0, main.columns - pad * 2),
+    rows: main.rows,
+  }
+  const [top, search, body, status] = split(page, "rows", [2, 1, -1, 1])
+  drawTopBar(frame, top, "All Projects")
   Input.Root(
     frame,
     {
       id: "search",
-      label: "Search",
+      label: "Search Projects",
       value: session.state.query,
-      placeholder: "Search projects…",
+      placeholder: "Search Projects",
       onValueChange: (value) => {
         session.state.query = value
       },
     },
-    (root) => Input.Field(root, search),
+    (root) =>
+      Input.Field(root, search, (field) => {
+        paint(field.frame, field.rect, { bg: RAISED })
+        const shown = session.state.query
+        const label = shown ? shown : "⌕ Search Projects"
+        text(
+          field.frame,
+          field.rect.x + 1,
+          field.rect.y,
+          truncate(label, Math.max(0, field.rect.columns - 4)),
+          shown ? { fg: TEXT, bg: RAISED } : { fg: MUTED, bg: RAISED },
+          field.rect,
+        )
+        if (field.rect.columns >= 3) {
+          text(field.frame, field.rect.x + field.rect.columns - 2, field.rect.y, "/", {
+            fg: MUTED,
+            bg: RAISED,
+          })
+        }
+        if (field.focused) {
+          const cursor = Math.min(Math.max(0, field.rect.columns - 3), widthOf(shown) + 1)
+          field.frame.cursor = { x: field.rect.x + cursor, y: field.rect.y }
+        }
+      }),
   )
   const visible = session.state.projects.filter((project) =>
     matchesQuery(project.name, session.state.query),
@@ -97,41 +165,48 @@ function drawProjects(frame: Frame, session: Session) {
     (root) =>
       Listbox.Content(root, body, (content) => {
         const { x, y, columns, rows } = content.rect
+        const pageSize = Math.max(1, Math.floor(rows / ROW_H))
         const at = visible.findIndex((project) => project.id === content.api.current())
         let offset = content.state.offset
         if (at >= 0) {
           if (at < offset) {
             offset = at
           }
-          if (at >= offset + rows) {
-            offset = at - rows + 1
+          if (at >= offset + pageSize) {
+            offset = at - pageSize + 1
           }
         }
-        offset = Math.max(0, Math.min(offset, Math.max(0, visible.length - rows)))
+        offset = Math.max(0, Math.min(offset, Math.max(0, visible.length - pageSize)))
         content.state.offset = offset
-        for (let row = 0; row < rows && offset + row < visible.length; row++) {
+        for (let row = 0; row < pageSize && offset + row < visible.length; row++) {
           const project = visible[offset + row]
           if (!project) {
             continue
           }
-          const rect = { x, y: y + row, columns, rows: 1 }
+          const rect = { x, y: y + row * ROW_H, columns, rows: ROW_H }
           Listbox.Item(
             content,
             rect,
             (item) => {
-              const marks = project.checks
-              const markText = marks.map((check) => checkMark(check, frame.time)).join(" ")
-              const markWidth = widthOf(markText)
-              const nameWidth = Math.max(0, columns - markWidth - 3)
-              text(item.frame, x + 1, rect.y, truncate(project.name, nameWidth), item.style, rect)
-              let cursor = x + columns - markWidth - 1
-              for (const check of marks) {
-                if (isInFlight(check.readyState)) {
-                  inFlight = true
-                }
-                const mark = checkMark(check, frame.time)
-                text(item.frame, cursor, rect.y, mark, { fg: checkColor(check.readyState) }, rect)
-                cursor += widthOf(mark) + 1
+              const on = project.id === content.api.current()
+              const bg = on ? RAISED : PAGE
+              paint(item.frame, rect, { bg })
+              drawLogo(item.frame, x, rect.y, project.name, Math.min(2, rect.rows))
+              const nameX = x + LOGO_W + 1
+              const nameWidth = Math.max(0, columns - LOGO_W - RING_W - 3)
+              text(item.frame, nameX, rect.y, truncate(project.name, nameWidth), {
+                fg: TEXT,
+                bg,
+                bold: true,
+              })
+              if (rect.rows > 1) {
+                text(item.frame, nameX, rect.y + 1, truncate(projectDomain(project), nameWidth), {
+                  fg: MUTED,
+                  bg,
+                })
+              }
+              if (drawStatusRing(item.frame, x + columns - RING_W, rect.y, project, bg)) {
+                inFlight = true
               }
             },
             { value: project.id, label: project.name },
@@ -151,19 +226,19 @@ function drawProjects(frame: Frame, session: Session) {
     footer = session.state.projects.length
       ? "No projects match that search."
       : "No projects on this account."
-  } else {
-    footer = `${visible.length} project${visible.length === 1 ? "" : "s"}   Enter open   Ctrl+C quit`
   }
   if (session.state.notice) {
     footer = session.state.notice
   }
-  text(
-    frame,
-    status.x + 1,
-    status.y,
-    truncate(footer, status.columns - 2),
-    session.state.projectsError ? frame.theme.destructive : { fg: MUTED, bg: PAGE },
-  )
+  if (footer) {
+    text(
+      frame,
+      status.x,
+      status.y,
+      truncate(footer, status.columns),
+      session.state.projectsError ? frame.theme.destructive : { fg: MUTED, bg: PAGE },
+    )
+  }
 }
 
-export { checkColor, checkMark, drawProjects }
+export { checkColor, checkMark, drawProjects, projectDomain }

@@ -45,7 +45,7 @@ function keys(key: Key, session: Session) {
 }
 
 /**
- * The v0.1.0 Vercel dashboard TUI: login, project list, overview.
+ * The v0.1.1 Vercel dashboard TUI: web UI redrawn in cells, login, list, overview.
  * @experimental
  */
 function createDashboard(options: SessionOptions = {}) {
