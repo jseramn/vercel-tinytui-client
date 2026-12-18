@@ -30,6 +30,7 @@ interface ProjectRow {
   name: string
   accountId: string
   framework: string | null
+  gitUrl: string | null
   checks: StatusCheck[]
   production: DeploymentSummary | null
 }

@@ -9,7 +9,7 @@
 
 Fast terminal apps in TypeScript, compiled to native.
 
-This repository also ships **vercel-tui 0.1.0**, a Vercel dashboard in the terminal. Open it with `node apps/vercel/src/main.ts`. See [apps/vercel/README.md](apps/vercel/README.md).
+This repository also ships **vercel-tui 0.1.1**, a Vercel dashboard redrawn in terminal cells. Open it with `node apps/vercel/src/main.ts`. See [apps/vercel/README.md](apps/vercel/README.md).
 
 tui is a TypeScript library for terminal apps. `runApp` runs an app from a `view` function that draws the whole screen from your state, and tui handles keys, paste, the mouse, Unicode widths, and screen diffing. The same file runs on Node.js 24 or later and compiles to one native executable with [scriptc](https://www.npmjs.com/package/scriptc). tui is experimental, and its API will change before 1.0.
 

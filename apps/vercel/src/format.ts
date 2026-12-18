@@ -91,4 +91,40 @@ function matchesQuery(name: string, query: string) {
   return name.toLowerCase().includes(query.trim().toLowerCase())
 }
 
-export { formatCount, isInFlight, matchesQuery, shortSha, spinnerFrame, statusLabel, timeAgo }
+/** @experimental */
+function projectLetter(name: string) {
+  const ch = name.trim().charAt(0)
+  return ch ? ch.toUpperCase() : "?"
+}
+
+const LOGO = [
+  "#3b82f6",
+  "#8b5cf6",
+  "#ec4899",
+  "#f97316",
+  "#22c55e",
+  "#06b6d4",
+  "#eab308",
+  "#6366f1",
+] as const
+
+/** @experimental */
+function logoColor(name: string) {
+  let hash = 0
+  for (let index = 0; index < name.length; index++) {
+    hash = (hash * 31 + name.charCodeAt(index)) | 0
+  }
+  return LOGO[Math.abs(hash) % LOGO.length] ?? "#3b82f6"
+}
+
+export {
+  formatCount,
+  isInFlight,
+  logoColor,
+  matchesQuery,
+  projectLetter,
+  shortSha,
+  spinnerFrame,
+  statusLabel,
+  timeAgo,
+}

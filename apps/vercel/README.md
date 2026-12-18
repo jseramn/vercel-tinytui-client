@@ -1,6 +1,6 @@
-# vercel-tui 0.1.0
+# vercel-tui 0.1.1
 
-A Vercel dashboard in the terminal, built with [vercel-labs/tui](https://github.com/vercel-labs/tui). Same screens and actions as the web dashboard for this cut: login, the project list, and a project's Overview. Not a pixel clone of vercel.com.
+A Vercel dashboard in the terminal, built with [vercel-labs/tui](https://github.com/vercel-labs/tui). This cut redraws the vercel.com dashboard in cells: the team sidebar, the All Projects list, and a project's Overview. It is not a generic table of the same API fields.
 
 One process talks HTTP with a token. It does not shell out to the Vercel CLI on refresh.
 
@@ -38,11 +38,17 @@ If none of those exist, it asks for a token and stores it in `~/.config/vercel-t
 
 ## What's in this cut
 
-- Login only when no token is on the machine
-- Project list: sidebar with Projects, search, each row's name and status checks
-- Overview: header, Production deployment, a ··· menu (Visit / Copy URL — no Open in v0, no Instant Rollback), Analytics, Observability, and Domains cards
+- Login only when no token is on the machine, with the animated Vercel triangle
+- Team sidebar from the dashboard capture: team name, Hobby, Find, Projects (selected) plus the rest of the nav as inert chrome, footer identity
+- Main: All Projects, Overview, search. List rows are project logo, name, and circular status checks
+- Project Overview: the same sidebar shape with Overview selected, team / project header, Production, Observability / Analytics / Domains
+- ··· menu: Add Favorite, View Logs, Manage Domains, Transfer Project, Settings, Import Directory, View Git Repository
 
-Out of this cut: the rest of the sidebar, Usage, Active Branches, Alerts, Recent Previews, Deployment Settings, and the "push to the main branch" banner.
+Out of this cut: Filter, Create New, Agent, Onboard Your Agent, Usage, Open in v0, Instant Rollback, Deployment Settings, the push-to-main banner, Active Branches, and opening any sidebar item except Projects.
+
+## Triangle
+
+The mark is a filled triangle projected in 3D on a `createCanvas`, scaled in with `createSpring`, and turned every animation frame. A true 3D GIF, sixel image, or kitty-graphics clip is not something tui can play in cells.
 
 ## Clocks
 

@@ -1,4 +1,5 @@
-import { center, type Frame, Input, drawBox, paint, text, truncate } from "tui"
+import { center, type Frame, Input, drawBox, paint, split, text, truncate } from "tui"
+import { drawTriangle } from "../triangle.ts"
 import { MUTED, PAGE, SURFACE, TEXT } from "../theme.ts"
 import type { Session } from "../session.ts"
 
@@ -8,30 +9,25 @@ import type { Session } from "../session.ts"
  */
 function drawLogin(frame: Frame, session: Session) {
   paint(frame, frame.rect, { bg: PAGE })
-  const box = center(frame.rect, Math.min(64, frame.rect.columns - 2), 12)
-  paint(frame, box, { bg: SURFACE })
-  const inner = drawBox(frame.cells, box, {
-    title: " Vercel ",
+  const stack = center(frame.rect, Math.min(64, Math.max(24, frame.rect.columns - 4)), 20)
+  const [mark, form] = split(stack, "rows", [8, -1], 1)
+  drawTriangle(frame, mark)
+  paint(frame, form, { bg: SURFACE })
+  const inner = drawBox(frame.cells, form, {
     style: frame.styles.style({ fg: TEXT, bg: SURFACE }),
-    titleStyle: frame.styles.style({ fg: TEXT, bg: SURFACE, bold: true }),
   })
   const x = inner.x + 2
   const width = Math.max(0, inner.columns - 4)
-  text(
-    frame,
-    x,
-    inner.y,
-    truncate("Paste an access token from vercel.com/account/tokens.", width),
-    {
-      fg: MUTED,
-      bg: SURFACE,
-    },
-  )
+  text(frame, x, inner.y, truncate("Log in to Vercel", width), {
+    fg: TEXT,
+    bg: SURFACE,
+    bold: true,
+  })
   text(
     frame,
     x,
     inner.y + 1,
-    truncate("It is stored on this machine. The process talks HTTP.", width),
+    truncate("Paste an access token from vercel.com/account/tokens.", width),
     {
       fg: MUTED,
       bg: SURFACE,

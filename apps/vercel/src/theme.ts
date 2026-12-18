@@ -1,9 +1,13 @@
 import { defaultTheme, type Theme } from "tui"
 
 const PAGE = "#000000"
+const SIDEBAR = "#000000"
 const SURFACE = "#0a0a0a"
+const RAISED = "#171717"
 const TEXT = "#ededed"
 const MUTED = "#a1a1a1"
+const HAIRLINE = "#262626"
+const BORDER = "#333333"
 const ACCENT = "#52a8ff"
 const GREEN = "#62c073"
 const AMBER = "#ffb224"
@@ -16,16 +20,30 @@ const vercelTheme: Theme = {
   success: { fg: GREEN, bold: true },
   destructive: { fg: RED, bold: true },
   muted: { fg: MUTED },
-  highlight: { fg: TEXT, bg: "#171717", bold: true },
+  highlight: { fg: TEXT, bg: RAISED, bold: true },
   selected: { fg: TEXT, bold: true },
   link: { fg: ACCENT, underline: true },
   heading: { fg: TEXT, bold: true },
-  border: { fg: "#333333" },
+  border: { fg: BORDER },
   warning: { fg: AMBER, bold: true },
   info: { fg: ACCENT },
-  selection: { bg: "#171717" },
-  focusBorder: { fg: ACCENT, bold: true },
+  selection: { bg: RAISED },
+  focusBorder: { fg: TEXT, bold: true },
   surface: { bg: SURFACE },
 }
 
-export { AMBER, GREEN, MUTED, PAGE, RED, SURFACE, TEXT, ACCENT as BLUE, vercelTheme }
+export {
+  AMBER,
+  BORDER,
+  GREEN,
+  HAIRLINE,
+  MUTED,
+  PAGE,
+  RAISED,
+  RED,
+  SIDEBAR,
+  SURFACE,
+  TEXT,
+  ACCENT as BLUE,
+  vercelTheme,
+}
