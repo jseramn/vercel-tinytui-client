@@ -9,8 +9,8 @@
   "scripts": {
     "check:behaviors": "node scripts/check-behaviors.mjs",
     "check:skill": "node scripts/check-skill.mjs",
-    "typecheck": "tsc -p packages/tui && node scripts/check-skill.mjs",
-    "test": "node --test packages/tui/test/*.test.ts",
+    "typecheck": "tsc -p packages/tui && tsc -p apps/vercel && node scripts/check-skill.mjs",
+    "test": "node --test packages/tui/test/*.test.ts apps/vercel/test/*.test.ts",
     "format": "oxfmt --check",
     "format:write": "oxfmt",
     "coverage": "node scripts/examples.mjs coverage",
@@ -25,7 +25,7 @@
     "bench:behaviors": "node benchmarks/behaviors-run.mjs",
     "bench:node-vs-native": "node benchmarks/node-vs-native.ts",
     "generate:width": "node scripts/generate-width.mjs",
-    "lint": "oxlint --deny-warnings packages examples benchmarks scripts apps/docs/src apps/docs/snippets apps/docs/scripts",
+    "lint": "oxlint --deny-warnings packages examples benchmarks scripts apps/docs/src apps/docs/snippets apps/docs/scripts apps/vercel",
     "docs:build": "pnpm --filter @tui/docs build",
     "docs:typecheck": "pnpm --filter @tui/docs typecheck && pnpm --filter @tui/docs typecheck:snippets",
     "docs:test": "pnpm --filter @tui/docs test && pnpm --filter @tui/docs test:routes"
